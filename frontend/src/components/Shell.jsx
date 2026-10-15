@@ -2,26 +2,29 @@ import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { motion } from 'motion/react';
 import { useAuth } from '../lib/auth';
+import NotificationBell from './NotificationBell';
 
 const NAV = [
-  ['Overview', '/app', 'reports.read'],
+  ['Dashboard', '/app', 'reports.read'],
   ['Patients', '/app/patients', 'patients.read'],
   ['Appointments', '/app/appointments', 'appointments.read'],
+  ['Invoices', '/app/invoices', 'billing.read'],
+  ['Employees', '/app/employees', 'hr.read'],
+  ['Payroll', '/app/payroll', 'payroll.read'],
+  ['Inventory', '/app/inventory', 'inventory.read'],
+  ['Vendor billing', '/app/vendor-bills', 'accounting.read'],
+  ['Accounting', '/app/accounting', 'accounting.read'],
+  ['Pharmacy', '/app/pharmacy', 'pharmacy.read'],
+  ['Settings', '/app/settings', 'settings.manage'],
   ['Records', '/app/records', 'emr.read'],
   ['Doctors', '/app/doctors', 'appointments.read'],
   ['Laboratory', '/app/lab', 'lab.read'],
   ['Imaging', '/app/imaging', 'imaging.read'],
-  ['Pharmacy', '/app/pharmacy', 'pharmacy.read'],
-  ['Billing', '/app/billing', 'billing.read'],
   ['Insurance', '/app/insurance', 'insurance.read'],
-  ['Inventory', '/app/inventory', 'inventory.read'],
-  ['Team', '/app/team', 'hr.read'],
   ['Video visits', '/app/telemed', 'telemed.join'],
-  ['Inbox', '/app/inbox', 'notifications.read'],
-  ['People', '/app/people', 'users.manage'],
+  ['Accounts', '/app/people', 'users.manage'],
   ['Facilities', '/app/facilities', 'clinics.manage'],
   ['Audit', '/app/audit', 'audit.read'],
-  ['Settings', '/app/settings', 'settings.manage'],
   ['Tenants', '/app/platform', 'platform.health']
 ];
 
@@ -31,9 +34,10 @@ export default function Shell() {
   const location = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
   const user = session.user;
+  const pharmacyOn = session.organization?.settings?.pharmacyEnabled !== false;
   const items = user.roleKey === 'patient'
-    ? [['My care', '/app/portal', 'portal.access'], ['Inbox', '/app/inbox', 'notifications.read']]
-    : NAV.filter((item) => can(item[2]) && !(user.roleKey === 'patient' && item[0] === 'Doctors'));
+    ? [['My care', '/app/portal', 'portal.access']]
+    : NAV.filter((item) => can(item[2]) && (item[0] !== 'Pharmacy' || pharmacyOn) && !(user.roleKey === 'patient' && item[0] === 'Doctors'));
 
   useEffect(() => { setMenuOpen(false); }, [location.pathname]);
 
@@ -97,6 +101,7 @@ export default function Shell() {
                 {session.clinics.map((clinic) => <option key={clinic.id} value={clinic.id}>{clinic.name}</option>)}
               </select>
             )}
+            <NotificationBell />
             <button className="rounded-full border border-line bg-white px-3 py-2 text-sm" type="button" onClick={async () => { await signOut(); navigate('/'); }}>Sign out</button>
           </div>
         </header>

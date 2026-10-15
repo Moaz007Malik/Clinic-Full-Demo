@@ -43,8 +43,11 @@ h1.font-display {
   border-radius: 999px;
 }
 
+.invoice-print, .payslip-print { display: none; }
+
 @media print {
   aside, header, .no-print { display: none !important; }
+  .invoice-print, .payslip-print { display: block !important; }
   .app-shell, main { height: auto !important; overflow: visible !important; }
   main { padding: 0 !important; }
   body { background: white; }

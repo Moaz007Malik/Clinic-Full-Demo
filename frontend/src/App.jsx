@@ -9,10 +9,18 @@ import PatientsPage from './pages/PatientsPage';
 import PatientPage from './pages/PatientPage';
 import AppointmentsPage from './pages/AppointmentsPage';
 import {
-  AuditPage, BillingPage, ClinicalPage, DoctorsPage, FacilitiesPage, ImagingPage, InboxPage,
-  InsurancePage, InventoryPage, LabPage, PeoplePage, PharmacyPage, PlatformPage, PortalPage,
-  SettingsPage, TeamPage, TelemedPage
+  AuditPage, ClinicalPage, DoctorsPage, FacilitiesPage, ImagingPage, InboxPage,
+  InsurancePage, LabPage, PeoplePage, PlatformPage, PortalPage,
+  TeamPage, TelemedPage
 } from './pages/ClinicPages';
+import SettingsPage from './pages/SettingsPage';
+import AccountingPage from './pages/AccountingPage';
+import VendorBillsPage from './pages/VendorBillsPage';
+import PayrollPage from './pages/PayrollPage';
+import InvoicesPage from './pages/InvoicesPage';
+import EmployeesPage from './pages/EmployeesPage';
+import InventoryPage from './pages/InventoryPage';
+import PharmacyPage from './pages/PharmacyPage';
 
 function Gate({ children }) {
   const { session, loading } = useAuth();
@@ -41,8 +49,8 @@ const ROLE_HOME = {
   nurse: '/app/appointments',
   pharmacist: '/app/pharmacy',
   lab_technician: '/app/lab',
-  accountant: '/app/billing',
-  hr_admin: '/app/team'
+  accountant: '/app/invoices',
+  hr_admin: '/app/employees'
 };
 
 function Home() {
@@ -69,7 +77,12 @@ export default function App() {
         <Route path="lab" element={<LabPage />} />
         <Route path="imaging" element={<ImagingPage />} />
         <Route path="pharmacy" element={<PharmacyPage />} />
-        <Route path="billing" element={<BillingPage />} />
+        <Route path="invoices" element={<InvoicesPage />} />
+        <Route path="billing" element={<InvoicesPage />} />
+        <Route path="employees" element={<EmployeesPage />} />
+        <Route path="payroll" element={<PayrollPage />} />
+        <Route path="vendor-bills" element={<VendorBillsPage />} />
+        <Route path="accounting" element={<AccountingPage />} />
         <Route path="insurance" element={<InsurancePage />} />
         <Route path="inventory" element={<InventoryPage />} />
         <Route path="team" element={<TeamPage />} />

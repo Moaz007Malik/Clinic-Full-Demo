@@ -4,6 +4,8 @@ import { PlatformCharts } from '../components/Charts';
 import { api, money, when } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { Badge, Button, Empty, Field, Panel, control, statusTone } from '../components/ui';
+import EncounterWizard from '../components/EncounterWizard';
+import LabWorkflow from '../components/LabWorkflow';
 
 function useLoader(path) {
   const { clinicId, organizationId } = useAuth();
@@ -19,55 +21,25 @@ function useLoader(path) {
 }
 
 export function ClinicalPage() {
-  const { clinicId } = useOutletContext();
-  const { can, session } = useAuth();
-  const patients = useLoader('/api/patients');
+  const { can } = useAuth();
   const encounters = useLoader('/api/encounters');
-  const [form, setForm] = useState({ patientId: '', subjective: '', objective: '', assessment: '', plan: '', diagnosis: '', symptoms: '', systolic: '', diastolic: '', pulse: '', spo2: '' });
-  const [message, setMessage] = useState('');
-
-  async function save(event) {
-    event.preventDefault();
-    setMessage('');
-    try {
-      await api('/api/encounters', {
-        method: 'POST',
-        body: {
-          ...form,
-          clinicId,
-          doctorId: session.user.roleKey === 'doctor' ? session.user.id : undefined,
-          vitals: { systolic: form.systolic, diastolic: form.diastolic, pulse: form.pulse, spo2: form.spo2 }
-        }
-      });
-      setMessage('Note saved.');
-      encounters.reload();
-    } catch (err) {
-      setMessage(err.message);
-    }
-  }
+  const [open, setOpen] = useState(false);
 
   return (
     <div className="grid gap-5 lg:grid-cols-[0.9fr_1.1fr]">
       <div>
-        <h1 className="font-display text-4xl">Records</h1>
-        <p className="mb-4 text-mute">SOAP notes, vitals, and the diagnosis for this visit.</p>
-        {can('emr.write') && (
-          <form className="space-y-3" onSubmit={save}>
-            <Field label="Patient">
-              <select className={control} required value={form.patientId} onChange={(event) => setForm({ ...form, patientId: event.target.value })}>
-                <option value="">Choose</option>
-                {patients.data?.patients?.map((patient) => <option key={patient.id} value={patient.id}>{patient.first_name} {patient.last_name}</option>)}
-              </select>
-            </Field>
-            {['subjective', 'objective', 'assessment', 'plan', 'symptoms', 'diagnosis'].map((key) => (
-              <Field key={key} label={key}><textarea className={control} rows={2} value={form[key]} onChange={(event) => setForm({ ...form, [key]: event.target.value })} /></Field>
-            ))}
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              {['systolic', 'diastolic', 'pulse', 'spo2'].map((key) => <input key={key} className={control} placeholder={key} value={form[key]} onChange={(event) => setForm({ ...form, [key]: event.target.value })} />)}
-            </div>
-            <Button type="submit">Save encounter</Button>
-            {message && <p className="text-sm">{message}</p>}
-          </form>
+        <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h1 className="font-display text-4xl">Records</h1>
+            <p className="text-mute">Receive the next patient, document the visit, and close the encounter.</p>
+          </div>
+          {can('emr.write') && <Button onClick={() => setOpen(true)}>Start encounter</Button>}
+        </div>
+        {open && (
+          <EncounterWizard
+            onClose={() => setOpen(false)}
+            onSaved={encounters.reload}
+          />
         )}
       </div>
       <div className="space-y-3">
@@ -114,61 +86,27 @@ export function DoctorsPage() {
 export function LabPage() {
   const { can } = useAuth();
   const orders = useLoader('/api/lab/orders');
-  const tests = useLoader('/api/lab/tests');
-  const patients = useLoader('/api/patients');
-  const [order, setOrder] = useState(null);
-  const [results, setResults] = useState([]);
-  const [form, setForm] = useState({ patientId: '', testIds: [] });
-
-  async function create(event) {
-    event.preventDefault();
-    await api('/api/lab/orders', { method: 'POST', body: form });
-    orders.reload();
-  }
-
-  async function saveResults(approve) {
-    await api(`/api/lab/orders/${order.id}/results`, { method: 'POST', body: { items: results, approve } });
-    setOrder(null);
-    orders.reload();
-  }
+  const [open, setOpen] = useState(false);
 
   return (
     <div className="space-y-5">
-      <h1 className="font-display text-4xl">Laboratory</h1>
-      {can('lab.write') && (
-        <form className="grid gap-3 rounded-3xl border border-line bg-white p-4 md:grid-cols-3" onSubmit={create}>
-          <select className={control} required value={form.patientId} onChange={(event) => setForm({ ...form, patientId: event.target.value })}>
-            <option value="">Patient</option>
-            {patients.data?.patients?.map((patient) => <option key={patient.id} value={patient.id}>{patient.first_name} {patient.last_name}</option>)}
-          </select>
-          <select className={control} multiple value={form.testIds} onChange={(event) => setForm({ ...form, testIds: [...event.target.selectedOptions].map((option) => option.value) })}>
-            {tests.data?.tests?.map((test) => <option key={test.id} value={test.id}>{test.name}</option>)}
-          </select>
-          <Button type="submit">Order tests</Button>
-        </form>
-      )}
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="font-display text-4xl">Laboratory</h1>
+          <p className="text-mute">Receive an order, record the result, and return it to the visit note.</p>
+        </div>
+        {(can('lab.write') || can('emr.write')) && <Button onClick={() => setOpen(true)}>Lab workflow</Button>}
+      </div>
+      {open && <LabWorkflow onClose={() => setOpen(false)} onSaved={orders.reload} />}
       <div className="space-y-3">
         {orders.data?.orders?.map((item) => (
           <article key={item.id} className="rounded-3xl border border-line bg-white p-4">
-            <div className="flex justify-between"><strong>{item.first_name} {item.last_name}</strong><Badge tone={statusTone(item.status)}>{item.status}</Badge></div>
-            {item.items.map((test) => <div key={test.id} className="mt-1 text-sm">{test.name}: {test.resultValue || 'pending'} {test.flag ? `(${test.flag})` : ''} {test.refLow != null ? `ref ${test.refLow}–${test.refHigh}` : ''}</div>)}
-            {can('lab.write') && <button className="mt-2 text-sm text-moss" type="button" onClick={() => { setOrder(item); setResults(item.items); }}>Enter results</button>}
+            <div className="flex justify-between gap-3"><strong>{item.first_name} {item.last_name}</strong><Badge tone={statusTone(item.status)}>{item.status}</Badge></div>
+            <div className="text-sm text-mute">{item.doctor_name} · {when(item.ordered_at)}</div>
+            {item.items.map((test) => <div key={test.id} className="mt-1 text-sm">{test.name}: {test.resultValue || 'pending'} {test.resultUnit || ''} {test.flag ? `(${test.flag})` : ''} {test.refText ? `· ${test.refText}` : test.refLow != null ? `· ref ${test.refLow}–${test.refHigh}` : ''}</div>)}
           </article>
         ))}
       </div>
-      {order && (
-        <Panel title="Result entry">
-          {results.map((item, index) => (
-            <label key={item.id} className="mb-2 block text-sm">{item.name}
-              <input className={`${control} mt-1`} value={item.resultValue || ''} onChange={(event) => setResults(results.map((row, rowIndex) => rowIndex === index ? { ...row, resultValue: event.target.value } : row))} />
-            </label>
-          ))}
-          <div className="flex flex-wrap gap-2">
-            <Button onClick={() => saveResults(false)}>Save</Button>
-            <Button tone="copper" onClick={() => saveResults(true)}>Approve</Button>
-          </div>
-        </Panel>
-      )}
     </div>
   );
 }
@@ -224,115 +162,6 @@ export function ImagingPage() {
   );
 }
 
-export function PharmacyPage() {
-  const meds = useLoader('/api/medicines');
-  const patients = useLoader('/api/patients');
-  const forecasts = useLoader('/api/ai/forecasts');
-  const [lines, setLines] = useState([{ medicineId: '', quantity: 1 }]);
-  const [patientId, setPatientId] = useState('');
-  const [message, setMessage] = useState('');
-
-  async function dispense(event) {
-    event.preventDefault();
-    try {
-      const result = await api('/api/pharmacy/dispense', { method: 'POST', body: { patientId, lines } });
-      setMessage(`Dispensed. Invoice ${result.invoice.number}.`);
-      meds.reload();
-    } catch (err) {
-      setMessage(err.message);
-    }
-  }
-
-  return (
-    <div className="space-y-5">
-      <h1 className="font-display text-4xl">Pharmacy</h1>
-      <form className="rounded-3xl border border-line bg-white p-4" onSubmit={dispense}>
-        <Field label="Patient">
-          <select className={control} required value={patientId} onChange={(event) => setPatientId(event.target.value)}>
-            <option value="">Choose</option>
-            {patients.data?.patients?.map((patient) => <option key={patient.id} value={patient.id}>{patient.first_name} {patient.last_name}</option>)}
-          </select>
-        </Field>
-        {lines.map((line, index) => (
-          <div key={index} className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-[1fr_120px]">
-            <select className={control} value={line.medicineId} onChange={(event) => setLines(lines.map((row, rowIndex) => rowIndex === index ? { ...row, medicineId: event.target.value } : row))}>
-              <option value="">Medicine</option>
-              {meds.data?.medicines?.map((medicine) => <option key={medicine.id} value={medicine.id}>{medicine.name} · {medicine.on_hand} in stock</option>)}
-            </select>
-            <input className={control} type="number" min="1" value={line.quantity} onChange={(event) => setLines(lines.map((row, rowIndex) => rowIndex === index ? { ...row, quantity: Number(event.target.value) } : row))} />
-          </div>
-        ))}
-        <div className="mt-3"><Button type="submit">Dispense and bill</Button></div>
-        {message && <p className="mt-2 text-sm">{message}</p>}
-      </form>
-      <div className="grid gap-3 md:grid-cols-2">
-        {meds.data?.medicines?.map((medicine) => (
-          <div key={medicine.id} className="rounded-3xl border border-line bg-white p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2"><strong>{medicine.name}</strong><Badge tone={medicine.on_hand <= medicine.reorder_level ? 'red' : 'moss'}>{medicine.on_hand} {medicine.unit}</Badge></div>
-            <div className="text-sm text-mute">{medicine.generic_name} · {medicine.strength} · {money(medicine.sell_price)}</div>
-          </div>
-        ))}
-      </div>
-      <Panel title="Stock forecast">
-        <p className="mb-2 text-xs text-mute">{forecasts.data?.disclaimer}</p>
-        {forecasts.data?.forecasts?.map((item) => <div key={item.name} className="text-sm">{item.name}: {item.daysOfCover == null ? 'not enough sales history' : `${item.daysOfCover} days of cover`}</div>)}
-      </Panel>
-    </div>
-  );
-}
-
-export function BillingPage() {
-  const { can } = useAuth();
-  const invoices = useLoader('/api/invoices');
-  const patients = useLoader('/api/patients');
-  const [form, setForm] = useState({ patientId: '', category: 'consultation', description: 'Consultation', unitPrice: 35 });
-  const [pay, setPay] = useState({});
-
-  async function create(event) {
-    event.preventDefault();
-    await api('/api/invoices', { method: 'POST', body: { patientId: form.patientId, category: form.category, lines: [{ description: form.description, quantity: 1, unitPrice: Number(form.unitPrice) }] } });
-    invoices.reload();
-  }
-
-  async function takePayment(id) {
-    await api(`/api/invoices/${id}/payments`, { method: 'POST', body: { amount: Number(pay[id]), method: 'cash' } });
-    invoices.reload();
-  }
-
-  return (
-    <div className="space-y-4">
-      <h1 className="font-display text-4xl">Billing</h1>
-      {can('billing.write') && (
-        <form className="grid gap-2 rounded-3xl bg-white p-4 md:grid-cols-5" onSubmit={create}>
-          <select className={control} value={form.patientId} onChange={(event) => setForm({ ...form, patientId: event.target.value })}>
-            <option value="">Patient</option>
-            {patients.data?.patients?.map((patient) => <option key={patient.id} value={patient.id}>{patient.first_name} {patient.last_name}</option>)}
-          </select>
-          <select className={control} value={form.category} onChange={(event) => setForm({ ...form, category: event.target.value })}>
-            {['consultation', 'lab', 'pharmacy', 'procedure', 'package', 'imaging'].map((item) => <option key={item}>{item}</option>)}
-          </select>
-          <input className={control} value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} />
-          <input className={control} type="number" value={form.unitPrice} onChange={(event) => setForm({ ...form, unitPrice: event.target.value })} />
-          <Button type="submit">Issue</Button>
-        </form>
-      )}
-      {invoices.data?.invoices?.map((invoice) => (
-        <article key={invoice.id} className="rounded-3xl border border-line bg-white p-4">
-          <div className="flex justify-between"><strong>{invoice.number}</strong><Badge tone={statusTone(invoice.status)}>{invoice.status}</Badge></div>
-          <div className="text-sm text-mute">{invoice.first_name} {invoice.last_name} · {invoice.category} · {invoice.payer_type}</div>
-          <div className="mt-1">{money(invoice.total)} · balance {money(invoice.balance)}</div>
-          {can('billing.write') && invoice.balance > 0 && (
-            <div className="mt-2 flex flex-col gap-2 sm:flex-row">
-              <input className={control} placeholder="Amount" value={pay[invoice.id] || ''} onChange={(event) => setPay({ ...pay, [invoice.id]: event.target.value })} />
-              <Button className="shrink-0" onClick={() => takePayment(invoice.id)}>Take cash</Button>
-            </div>
-          )}
-        </article>
-      ))}
-    </div>
-  );
-}
-
 export function InsurancePage() {
   const data = useLoader('/api/insurers');
   const [name, setName] = useState('');
@@ -367,38 +196,11 @@ export function InsurancePage() {
   );
 }
 
-export function InventoryPage() {
-  const stock = useLoader('/api/stock');
-  const orders = useLoader('/api/purchase-orders');
-  return (
-    <div className="space-y-4">
-      <h1 className="font-display text-4xl">Inventory</h1>
-      <div className="grid gap-3 md:grid-cols-2">
-        {stock.data?.batches?.map((batch) => (
-          <div key={batch.id} className="rounded-3xl border border-line bg-white p-4">
-            <div className="font-medium">{batch.medicine_name}</div>
-            <div className="text-sm text-mute">{batch.clinic_name} · batch {batch.batch_no} · qty {batch.quantity}</div>
-            <div className="text-sm">Expires {batch.expiry_on || '—'}</div>
-          </div>
-        ))}
-      </div>
-      <Panel title="Purchase orders">
-        {orders.data?.orders?.map((order) => (
-          <div key={order.id} className="flex items-center justify-between py-2 text-sm">
-            <span>{order.supplier_name} · {order.status}</span>
-            {order.status !== 'received' && <Button onClick={async () => { await api(`/api/purchase-orders/${order.id}/receive`, { method: 'POST', body: { expiryOn: '2027-12-31' } }); orders.reload(); stock.reload(); }}>Receive GRN</Button>}
-          </div>
-        ))}
-      </Panel>
-    </div>
-  );
-}
-
 export function TeamPage() {
   const data = useLoader('/api/hr');
   return (
     <div className="space-y-4">
-      <h1 className="font-display text-4xl">Team</h1>
+      <h1 className="font-display text-4xl">Employees</h1>
       <div className="grid gap-3 md:grid-cols-2">
         {data.data?.staff?.map((person) => (
           <div key={person.id} className="rounded-3xl bg-white p-4">
@@ -465,23 +267,78 @@ export function TelemedPage() {
   );
 }
 
+const PREFERENCE_FIELDS = [
+  ['low_stock', 'Low stock alerts'],
+  ['appointments', 'Upcoming appointments'],
+  ['invoices', 'Pending invoices'],
+  ['vendor_payments', 'Vendor payment reminders'],
+  ['payroll', 'Payroll processing reminders'],
+  ['system_events', 'System events and errors']
+];
+
 export function InboxPage() {
-  const data = useLoader('/api/notifications');
+  const { clinicId, organizationId } = useAuth();
+  const [data, setData] = useState(null);
+  const [error, setError] = useState('');
+
+  function load() {
+    api('/api/notifications').then(setData).catch((err) => setError(err.message));
+  }
+  useEffect(() => { load(); }, [clinicId, organizationId]);
+
+  async function readOne(item) {
+    if (item.read_at) return;
+    await api(`/api/notifications/${item.id}/read`, { method: 'POST' });
+    window.dispatchEvent(new Event('linden-notifications'));
+    load();
+  }
+
+  async function setPreference(key, value) {
+    setError('');
+    try {
+      const result = await api('/api/notification-preferences', { method: 'PUT', body: { [key]: value } });
+      setData((current) => current && ({ ...current, preferences: result.preferences }));
+      window.dispatchEvent(new Event('linden-notifications'));
+      load();
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  const preferences = data?.preferences || {};
   return (
-    <div>
-      <div className="mb-4 flex items-center justify-between">
-        <h1 className="font-display text-4xl">Inbox</h1>
-        <Button tone="ghost" onClick={async () => { await api('/api/notifications/read', { method: 'POST' }); data.reload(); }}>Mark read</Button>
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="font-display text-4xl">Notifications</h1>
+          <p className="text-sm text-mute">Alerts for stock, visits, invoices, vendors, payroll, and system events.</p>
+        </div>
+        <Button tone="ghost" onClick={async () => { await api('/api/notifications/read', { method: 'POST' }); window.dispatchEvent(new Event('linden-notifications')); load(); }}>Mark all read</Button>
       </div>
-      <p className="mb-4 text-sm text-mute">In-app messages are delivered now. SMS, email, and WhatsApp stay queued until a gateway is connected in Settings.</p>
+      {error && <p className="text-sm text-red-800">{error}</p>}
       <div className="space-y-2">
-        {data.data?.notifications?.map((item) => (
-          <article key={item.id} className="rounded-3xl bg-white p-4">
-            <div className="flex justify-between"><strong>{item.title}</strong><Badge tone={statusTone(item.status)}>{item.channel} · {item.status}</Badge></div>
-            <p className="text-sm">{item.body}</p>
-          </article>
+        {(data?.notifications || []).map((item) => (
+          <button key={item.id} type="button" className="block w-full rounded-3xl bg-white p-4 text-left" onClick={() => readOne(item)}>
+            <div className="flex items-start justify-between gap-3">
+              <strong>{item.title}</strong>
+              <Badge tone={item.read_at ? 'sand' : 'copper'}>{item.read_at ? 'read' : 'unread'}</Badge>
+            </div>
+            <p className="mt-1 text-sm">{item.body}</p>
+            <div className="mt-1 text-xs text-mute">{when(item.created_at)}</div>
+          </button>
         ))}
+        {data && !data.notifications.length && <p className="text-sm text-mute">No alerts for the preferences you have turned on.</p>}
       </div>
+      <Panel title="Your notification preferences">
+        <div className="grid gap-3 sm:grid-cols-2">
+          {PREFERENCE_FIELDS.map(([key, label]) => (
+            <label key={key} className="flex items-center justify-between gap-3 rounded-2xl border border-line px-3 py-2 text-sm">
+              {label}
+              <input type="checkbox" checked={preferences[key] !== false} onChange={(event) => setPreference(key, event.target.checked)} />
+            </label>
+          ))}
+        </div>
+      </Panel>
     </div>
   );
 }
@@ -591,103 +448,6 @@ export function AuditPage() {
         ))}
       </Panel>
     </div>
-  );
-}
-
-export function SettingsPage() {
-  const { session, refresh } = useAuth();
-  const plans = useLoader('/api/plans');
-  const integrations = useLoader('/api/integrations');
-  const [form, setForm] = useState({ name: session.organization?.name || '', phone: session.organization?.phone || '', primaryColor: session.organization?.primary_color || '#1c6b52' });
-  const [message, setMessage] = useState('');
-
-  async function save(event) {
-    event.preventDefault();
-    await api('/api/organization', { method: 'PATCH', body: form });
-    await refresh();
-    setMessage('Branding saved.');
-  }
-
-  async function changePlan(planKey) {
-    const result = await api('/api/subscription', { method: 'POST', body: { planKey, billingCycle: 'monthly' } });
-    setMessage(`Moved to ${result.plan.name}. Invoice ${result.invoice} recorded as paid in the demo ledger.`);
-    await refresh();
-  }
-
-  async function backup() {
-    const dump = await api('/api/backup');
-    const blob = new Blob([JSON.stringify(dump, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `${session.organization.slug}-backup.json`;
-    link.click();
-    URL.revokeObjectURL(url);
-  }
-
-  return (
-    <div className="space-y-5">
-      <h1 className="font-display text-4xl">Settings</h1>
-      <form className="grid gap-3 rounded-3xl bg-white p-5 md:grid-cols-3" onSubmit={save}>
-        <Field label="Name"><input className={control} value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} /></Field>
-        <Field label="Phone"><input className={control} value={form.phone} onChange={(event) => setForm({ ...form, phone: event.target.value })} /></Field>
-        <Field label="Color"><input className={control} type="color" value={form.primaryColor} onChange={(event) => setForm({ ...form, primaryColor: event.target.value })} /></Field>
-        <Button type="submit">Save branding</Button>
-      </form>
-      <Panel title="Subscription">
-        <p className="mb-3 text-sm">Current plan: {session.subscription?.plan_name} · {session.subscription?.status}</p>
-        <div className="grid gap-3 md:grid-cols-2">
-          {plans.data?.plans?.map((plan) => (
-            <button key={plan.id} className="rounded-3xl border border-line p-4 text-left" type="button" onClick={() => changePlan(plan.key)}>
-              <div className="font-display text-2xl">{plan.name}</div>
-              <div>{money(plan.price_monthly)} / month</div>
-              <div className="text-sm text-mute">{plan.max_branches ? `${plan.max_branches} branches` : 'Unlimited branches'} · {plan.max_users ? `${plan.max_users} users` : 'Unlimited users'}</div>
-            </button>
-          ))}
-        </div>
-      </Panel>
-      <Panel title="Connectors" action={<Button tone="ghost" onClick={backup}>Download backup</Button>}>
-        {integrations.data?.integrations?.map((item) => (
-          <div key={item.id} className="py-2 text-sm"><strong>{item.provider}</strong> · {item.category} · {item.enabled ? 'on' : 'waiting for credentials'}<div className="text-mute">{item.config?.note}</div></div>
-        ))}
-      </Panel>
-      {message && <p>{message}</p>}
-      <MfaCard />
-    </div>
-  );
-}
-
-function MfaCard() {
-  const { session, refresh } = useAuth();
-  const [setup, setSetup] = useState(null);
-  const [otp, setOtp] = useState('');
-  const [message, setMessage] = useState('');
-  async function begin() {
-    setSetup(await api('/api/auth/mfa/setup', { method: 'POST' }));
-  }
-  async function enable(event) {
-    event.preventDefault();
-    try {
-      await api('/api/auth/mfa/enable', { method: 'POST', body: { otp } });
-      setMessage('MFA is on for the next sign-in.');
-      await refresh();
-    } catch (err) {
-      setMessage(err.message);
-    }
-  }
-  return (
-    <Panel title="Two-factor authentication">
-      <p className="text-sm text-mute">{session.user.mfaEnabled ? 'This account asks for a code at sign-in.' : 'Add a time-based code from an authenticator app.'}</p>
-      {!session.user.mfaEnabled && <Button className="mt-3" tone="ghost" onClick={begin}>Set up</Button>}
-      {setup && (
-        <form className="mt-3 space-y-2" onSubmit={enable}>
-          <p className="break-all text-sm">Secret: {setup.secret}</p>
-          <input className={control} placeholder="6-digit code" value={otp} onChange={(event) => setOtp(event.target.value)} />
-          <Button type="submit">Confirm code</Button>
-        </form>
-      )}
-      {message && <p className="mt-2 text-sm">{message}</p>}
-    </Panel>
   );
 }
 

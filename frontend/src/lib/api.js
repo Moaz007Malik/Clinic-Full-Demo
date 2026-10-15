@@ -51,6 +51,7 @@ export async function api(path, { method = 'GET', body } = {}) {
     const error = new Error(data.error || 'Request failed');
     error.status = response.status;
     error.mfaRequired = Boolean(data.mfaRequired);
+    error.details = data;
     throw error;
   }
   return data;

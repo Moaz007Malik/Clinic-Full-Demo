@@ -6,18 +6,23 @@ import { AreaChart, BarList, ChartCard, ComboChart, DonutChart, PlatformCharts, 
 import { api, money, when } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { Badge, statusTone } from '../components/ui';
+import DoctorDashboard from './DoctorDashboard';
 
 export default function DashboardPage() {
   const { clinicId } = useOutletContext();
   const { session } = useAuth();
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
+  const doctor = session.user.roleKey === 'doctor';
 
   useEffect(() => {
+    if (doctor) return undefined;
     const path = session.user.isSuper ? '/api/platform/overview' : '/api/dashboard';
     api(path).then(setData).catch((err) => setError(err.message));
-  }, [clinicId, session.user.isSuper]);
+    return undefined;
+  }, [clinicId, session.user.isSuper, doctor]);
 
+  if (doctor) return <DoctorDashboard clinicId={clinicId} name={session.user.fullName} />;
   if (error) return <p className="text-red-800">{error}</p>;
   if (!data) return <p className="text-mute">Gathering today’s clinic…</p>;
 

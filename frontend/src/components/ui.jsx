@@ -34,16 +34,16 @@ export function Badge({ children, tone = 'sand' }) {
 }
 
 export function statusTone(status) {
-  if (['paid', 'approved', 'completed', 'active', 'present', 'normal'].includes(status)) return 'moss';
-  if (['cancelled', 'rejected', 'no_show', 'suspended', 'severe', 'high', 'low', 'absent'].includes(status)) return 'red';
-  if (['partial', 'pending', 'trial', 'trialing', 'queued', 'waiting', 'urgent'].includes(status)) return 'copper';
+  if (['paid', 'approved', 'completed', 'active', 'present', 'normal', 'signed', 'amended'].includes(status)) return 'moss';
+  if (['cancelled', 'rejected', 'no_show', 'suspended', 'severe', 'high', 'low', 'absent', 'left', 'critical', 'overdue', 'void', 'inactive', 'expired'].includes(status)) return 'red';
+  if (['partial', 'pending', 'open', 'trial', 'trialing', 'queued', 'waiting', 'urgent', 'draft', 'redirected', 'abnormal'].includes(status)) return 'copper';
   return 'sand';
 }
 
-export function Modal({ title, children, onClose }) {
+export function Modal({ title, children, onClose, wide = false }) {
   return (
     <div className="fixed inset-0 z-40 flex items-end justify-center bg-ink/40 p-4 sm:items-center" onClick={onClose}>
-      <div className="max-h-[90vh] w-full max-w-xl overflow-auto rounded-3xl bg-paper p-6 shadow-2xl" onClick={(event) => event.stopPropagation()}>
+      <div className={`max-h-[90vh] w-full overflow-auto rounded-3xl bg-paper p-6 shadow-2xl ${wide ? 'max-w-4xl' : 'max-w-xl'}`} onClick={(event) => event.stopPropagation()}>
         <div className="mb-4 flex items-start justify-between gap-4">
           <h2 className="font-display text-2xl">{title}</h2>
           <button className="text-mute" onClick={onClose} type="button">Close</button>
